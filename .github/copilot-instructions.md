@@ -1,48 +1,48 @@
-## ePy_Basic — Copilot 指示（專案摘要與本地慣例）
+## 目的
+本檔為針對本儲存庫（ePy_Basic）提供給 AI 編碼/自動化代理的快速上手說明，重點列出專案的實作慣例、MicroPython / ePy 的限制、重要檔案位置與可參考範例。
 
-下面為讓 AI 立刻在本專案中有生產力所需的關鍵知識、範例與可遵循規則。內容均來自專案中可發現的檔案（`AGENTS.md`, `README.md`, 以及 `MicroPython_API/` 與 `lib/` 目錄）。請只採用可驗證的模式與約定。
+## 快速背景（Big picture）
+- 本專案為 ePy MicroPython 的教學/範例集合，驅動與實作分散在根目錄與 `lib/`，硬體相關詳見 `MicroPython_API/`。
+- 主要用途：將 Python 範例部署到實體 ePy 板上執行（不使用模擬器或複雜 build 流程）。
 
-### 1) 大局架構與目的
-- 本專案為 ePy MicroPython 範例集合與驅動程式（device drivers / utilities），目的是在實體 ePy MCU 上示範硬體互動（OLED、HTU21D、RGB LED、Mesh/BLE via UART 等）。
-- 重要目錄：
-  - `lib/`：擴充套件 library（例如 `ssd1306.py`, `htu21d.py`, `mesh_device.py`）。程式直接 import，不需變更 sys.path。
-  - `MicroPython_API/`：描述 I2C/UART/TIMER 等硬體 API 與限制的文件（首要參考來源）。
-  - 範例檔案分散在根目錄與 `ePy_ExtV1/`, `backup/` 等。
+## 重要檔案與目錄
+- `AGENTS.md`：專案的運作與 ePy 限制（首要參考）。
+- `led_demo.py`：非阻塞輪詢（utime.ticks_ms）與 LED 控制的範例，強烈推薦作為時間判斷模式的範本。
+- `MicroPython_API/`：硬體 API 與 I2C/UART/Timer 等特殊說明，修改硬體程式前必讀。
+- `lib/`：擴充驅動（例如 `ssd1306.py`, `htu21d.py`, `mesh_device.py`），已在 sys.path 中可直接 import。
+- `backup/`：歷史示例，可當作功能範例參考。
 
-### 2) 關鍵約定（必須遵守）
-- 語言/環境：MicroPython（ePy 平台），非完整 CPython；許多標準模組缺失或替代（見 `AGENTS.md`）。
-- 禁止/替代列表（務必遵守）：
-  - 不使用 f-string；改用 `string.format()`。
-  - 沒有 `time`、`json`、`re`... 使用替代模組 `utime`, `ujson`, `ure`。
-  - 不使用 class（專案以 function 為主）、decorator、generator、async/await、lambda。
-  - 不使用中斷；使用 polling（utime.ticks_ms()）進行時間判斷。
-  - UART 讀寫必須使用 bytes（不要用 str 處理串列輸入/輸出）。
-  - 遵守 PEP8（命名/縮排）與中文註解說明程式用途（專案目標為教學）。
+## 專案特有限制與慣例（務必遵守）
+- 不使用 f-string；要用 `string.format()`。
+- 沒有標準 `time`/`threading`/`json`/`re`：請使用 `utime`/`_thread`/`ujson`/`ure` 等 MicroPython 版本（見 `AGENTS.md`）。
+- 程式風格：以 function 為主，不使用 class、decorator、generator、async/await、lambda。
+- 不用中斷，採 Polling（以 `utime.ticks_ms()` 做時間判斷）。請參考 `led_demo.py` 的 modulo 時間判斷範式。
+- UART 一律以 bytes 處理讀寫（不要以 str 處理）；BLE/mesh 使用 AT command（參考 `MicroPython_API/MESH_Device_ATCMD.md` 與 `lib/mesh_device.py`）。
+- 註解以中文撰寫，並遵守 PEP8。程式碼註解應說明目的與硬體假設。
 
-### 3) 常見整合點與範例
-- OLED（I2C0）：參考 `lib/ssd1306.py`，範例檔 `ePy_ExtV1/oled_demo.py` 與 `backup/oled.py`。顯示大小為 128x64。
-- 溫濕度感測：`lib/htu21d.py`，接在 I2C0。
-- Mesh / BLE：透過 UART（UART0、UART1），AT command 文件在 `MicroPython_API/MESH_Device_ATCMD.md`，範例與 helper在 `lib/mesh_device.py`。
-- RGB LED：可用 `machine.LED('LED.RGB')` 控制（見 `AGENTS.md`）。
+## 常見模式與示例（可直接搜尋）
+- 非阻塞時間判斷：使用 `now = utime.ticks_ms()`，再用模除（%）或 ticks 差值決定是否進入「亮燈區間」。見 `led_demo.py`。
+- LED 操控：ePy 內建三顆 LED（R/Y/G）；也可用 `machine.LED('LED.RGB')` 控制 RGB 燈帶。
+- I2C / OLED / 感測器：`lib/ssd1306.py`、`lib/htu21d.py` 已擴充，直接 import 即可。
 
-### 4) 編寫/修改程式時要點（AI 指令化建議）
-- 產生程式碼時，優先參考 `MicroPython_API/*.md` 與 `lib/*.py` 的使用方式與參數範例。
-- 生成範例時以 function 為單位，避免引入 classes 或複雜語法特性。
-- 字串處理：避免使用 `.format()` 以外的字串插值；若產生序列化程式碼，使用 `ujson`。
-- UART 範例：輸入/輸出都以 bytes 處理（例：b"AT+...\r\n"），不要使用 `.encode()` / `.decode()`。
+## 開發 / 執行工作流程（可被自動化代理使用）
+- 無 build 流程：直接把 `.py` 上傳到 ePy 開發板並在 REPL 上 import / 執行。
+- 常用上傳工具（人類開發者使用）：Thonny、mpremote、ampy 等；代理則可使用相同方式或透過設備的檔案介面將檔案複製到裝置。
+- 修改驅動後務必在實機上測試，專案不建立模擬或 CI 測試。
 
-### 5) 測試與開發工作流程（可觀察到的慣例）
-- 本專案以實機測試為主，**不使用模擬器或線上 IDE**；測試須在 ePy 開發板上進行（見 `AGENTS.md`）。
-- 檔案部署/Flashing 並非專案內定義的步驟（repo 未包含上傳腳本）；若需新增上傳說明，請在 PR 中明確標註工具（例如 ampy / rshell / Thonny）與範例命令。
+## 合入/修改原則（AI 代理應遵守）
+- 保留中文註解風格與 PEP8 排版。避免新增 class/decorator/generator 等語法。
+- 若引入新外部依賴，請先確認能在 MicroPython 上運行，並將說明寫入 `README.md` 或 `AGENTS.md`。
+- 修改硬體相關代碼前，先檢查 `MicroPython_API/` 中的對應文件（I2C.md / UART.md / TIMER.md）。
 
-### 6) 範例片段（風格指引）
-- 使用 utime 輪詢代替中斷（概念）:
+## 在本專案推坑時的檢查清單（Agent 預設步驟）
+1. 讀 `AGENTS.md` 與 `MicroPython_API/*`，理解硬體 API 限制。
+2. 檢查 `lib/` 是否已有可重用模組，避免重寫驅動。
+3. 使用 `led_demo.py` 的 ticks_ms 模式作時間控制範本。
+4. 上傳並在開發板 REPL 驗證；若需要持續測試，建議自動化上傳 + 自動執行腳本（但不在 repo 中放模擬器）。
 
-  - 以 `utime.ticks_ms()` 做時間差計算，而非 sleep-blocking 的長延遲。
+## 要求回饋
+若你希望我加入具體上傳命令範例（Thonny / mpremote / ampy），或自動化上傳腳本範本，請告訴我你的首選工具與作業系統（你目前為 Windows），我會補入具體範例。
 
-### 7) 編輯/提交建議
-- 保持註解為中文，清楚說明 hardware pin、I2C 地址與初始化參數（方便初學者閱讀）。
-- 若修改 `lib/` 中的驅動，請在檔案頂端保留簡短使用說明與相容資訊（例：支援哪個 I2C bus、預設位址）。
-
----
-如果這份指示檔中有遺漏的專案慣例（例如特定上傳工具或常用硬體腳位表），請告訴我，我會把實際檔案或使用流程整合進來並更新此檔案。感謝回饋！
+--
+參考：`AGENTS.md`、`MicroPython_API/`、`led_demo.py`、`lib/`。
